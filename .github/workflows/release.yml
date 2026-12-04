@@ -1,0 +1,130 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Dry-run version (e.g. 0.1.0)"
+        required: false
+        default: "0.1.0-dev"
+
+permissions:
+  contents: read
+
+jobs:
+  meta:
+    name: Release Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      is_tag: ${{ steps.meta.outputs.is_tag }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+    steps:
+      - id: meta
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF#refs/tags/}"
+            ver="${tag#v}"
+            echo "is_tag=true" >> "$GITHUB_OUTPUT"
+          else
+            ver="${{ github.event.inputs.version || '0.1.0-dev' }}"
+            echo "is_tag=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=${ver}" >> "$GITHUB_OUTPUT"
+          if [[ "${ver}" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build & Test (windows-amd64)
+    needs: meta
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Run Tests
+        run: dotnet test TownCrier.SBCompat.sln --configuration Release
+
+      - name: Publish Self-Contained win-x64
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.meta.outputs.version }}"
+          $stage = Join-Path $env:RUNNER_TEMP "stage"
+          $dist  = Join-Path $env:GITHUB_WORKSPACE "dist"
+          New-Item -ItemType Directory -Force -Path $stage, $dist | Out-Null
+
+          dotnet publish src/TownCrier.SBCompat/TownCrier.SBCompat.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:Version=$ver `
+            -o $stage
+
+          Copy-Item -Path "plugin.json" -Destination (Join-Path $stage "plugin.json") -Force
+          if (Test-Path "README.md") {
+            Copy-Item -Path "README.md" -Destination (Join-Path $stage "README.md") -Force
+          }
+
+          $zipName = "TownCrier-SBCompat-v$ver-windows-amd64.zip"
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath (Join-Path $dist $zipName) -Force
+
+      - name: Upload Dist Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows-amd64
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Checksums, SLSA Attestation & Publish
+    needs: [meta, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download Dist Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-windows-amd64
+          path: dist
+
+      - name: Generate Checksums
+        shell: bash
+        run: |
+          cd dist
+          rm -f checksums.txt SHA256SUMS.txt
+          sha256sum *.zip | sort -u -k2 > checksums.txt
+          cp checksums.txt SHA256SUMS.txt
+          cat checksums.txt
+
+      - name: Attest Build Provenance (SLSA OIDC)
+        if: needs.meta.outputs.is_tag == 'true' && github.event.repository.private == false
+        uses: actions/attest@v4
+        with:
+          subject-checksums: dist/checksums.txt
+
+      - name: Publish GitHub Release
+        if: needs.meta.outputs.is_tag == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          args=("${GITHUB_REF_NAME}" --verify-tag --generate-notes)
+          if [ "${{ needs.meta.outputs.prerelease }}" = "true" ]; then
+            args+=(--prerelease)
+          fi
+          gh release create "${args[@]}" dist/*
