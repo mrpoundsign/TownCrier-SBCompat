@@ -42,9 +42,29 @@ jobs:
           fi
 
   build:
-    name: Build & Test (windows-amd64)
+    name: Build & Test (${{ matrix.platform }})
     needs: meta
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            platform: windows-amd64
+            archive: zip
+          - os: ubuntu-latest
+            rid: linux-x64
+            platform: linux-amd64
+            archive: tar.gz
+          - os: macos-latest
+            rid: osx-x64
+            platform: darwin-amd64
+            archive: tar.gz
+          - os: macos-latest
+            rid: osx-arm64
+            platform: darwin-arm64
+            archive: tar.gz
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -57,34 +77,48 @@ jobs:
       - name: Run Tests
         run: dotnet test TownCrier.SBCompat.sln --configuration Release
 
-      - name: Publish Self-Contained win-x64
+      - name: Publish Self-Contained (${{ matrix.rid }})
         shell: pwsh
         run: |
-          $ver = "${{ needs.meta.outputs.version }}"
-          $stage = Join-Path $env:RUNNER_TEMP "stage"
-          $dist  = Join-Path $env:GITHUB_WORKSPACE "dist"
+          $ver      = "${{ needs.meta.outputs.version }}"
+          $rid      = "${{ matrix.rid }}"
+          $platform = "${{ matrix.platform }}"
+          $archive  = "${{ matrix.archive }}"
+          $stage    = Join-Path $env:RUNNER_TEMP "stage-$platform"
+          $dist     = Join-Path $env:GITHUB_WORKSPACE "dist"
           New-Item -ItemType Directory -Force -Path $stage, $dist | Out-Null
 
           dotnet publish src/TownCrier.SBCompat/TownCrier.SBCompat.csproj `
             -c Release `
-            -r win-x64 `
+            -r $rid `
             --self-contained true `
             -p:Version=$ver `
             -o $stage
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           Copy-Item -Path "plugin.json" -Destination (Join-Path $stage "plugin.json") -Force
           if (Test-Path "README.md") {
             Copy-Item -Path "README.md" -Destination (Join-Path $stage "README.md") -Force
           }
 
-          $zipName = "TownCrier-SBCompat-v$ver-windows-amd64.zip"
-          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath (Join-Path $dist $zipName) -Force
+          if ($archive -eq "zip") {
+            $outFile = Join-Path $dist "TownCrier-SBCompat-v$ver-$platform.zip"
+            Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $outFile -Force
+          } else {
+            $binPath = Join-Path $stage "TownCrier.SBCompat"
+            if (Test-Path $binPath) {
+              chmod +x $binPath
+            }
+            $outFile = Join-Path $dist "TownCrier-SBCompat-v$ver-$platform.tar.gz"
+            tar -czf $outFile -C $stage .
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Upload Dist Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dist-windows-amd64
-          path: dist/*.zip
+          name: dist-${{ matrix.platform }}
+          path: dist/*
           if-no-files-found: error
 
   release:
@@ -99,23 +133,23 @@ jobs:
       - name: Download Dist Artifacts
         uses: actions/download-artifact@v4
         with:
-          name: dist-windows-amd64
+          pattern: dist-*
           path: dist
+          merge-multiple: true
 
       - name: Generate Checksums
         shell: bash
         run: |
           cd dist
           rm -f checksums.txt SHA256SUMS.txt
-          sha256sum *.zip | sort -u -k2 > checksums.txt
-          cp checksums.txt SHA256SUMS.txt
-          cat checksums.txt
+          sha256sum *.zip *.tar.gz | sort -u -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Attest Build Provenance (SLSA OIDC)
         if: needs.meta.outputs.is_tag == 'true' && github.event.repository.private == false
         uses: actions/attest@v4
         with:
-          subject-checksums: dist/checksums.txt
+          subject-checksums: dist/SHA256SUMS.txt
 
       - name: Publish GitHub Release
         if: needs.meta.outputs.is_tag == 'true'

@@ -5,6 +5,9 @@
   "author": "mrpoundsign",
   "description": "Optional .NET 8 Roslyn C# runtime for imported Streamer.bot Execute C# Code and Execute C# Method sub-actions.",
   "binaries": {
-    "windows/amd64": "TownCrier.SBCompat.exe"
+    "windows/amd64": "TownCrier.SBCompat.exe",
+    "linux/amd64": "TownCrier.SBCompat",
+    "darwin/amd64": "TownCrier.SBCompat",
+    "darwin/arm64": "TownCrier.SBCompat"
   }
 }
