@@ -36,7 +36,7 @@ Provides a clean-room `CPHInlineBase` / `IInlineInvokeProxy` (`CPH.*`) runtime t
 - Scripts that depend on Windows-only APIs (`System.Windows.Forms`, `System.Drawing.Common` GDI+, Win32 P/Invoke such as `user32.dll`, COM, or hardcoded `C:\...` file paths) will fail on macOS/Linux unless adjusted.
 - Covers imported Streamer.bot `.sb` packages and C# code/method sub-actions — not precompiled third-party `.NET Framework` Windows `.dll` extensions.
 
-## Clean-Room `CPH` Surface Supported (`v0.2.0` / Streamer.bot `1.0.4` parity)
+## Clean-Room `CPH` Surface Supported (`v0.2.x` / Streamer.bot `1.0.4` parity)
 
 - **Logging & Arguments**: `LogInfo`, `LogWarn`, `LogError`, `LogDebug`, `LogVerbose`, `TryGetArg<T>`, `TryGetArg`, `SetArgument`, `UnsetArgument`
 - **Event Context, Enums & Models**: `GetSource()`, `GetEventType()`, official Streamer.bot `1.0.4` `Platform` / `EventSource` / `EventType` integer IDs, bundled `Newtonsoft.Json` (`13.0.3`), and Streamer.bot `1.0.4` models (`TwitchUserInfo`, `TwitchUserInfoEx`, `YouTubeUserInfo`, `KickUserInfo`, `TwitchReward`, `ActionData`, `CommandData`, `ClipData`, etc.)

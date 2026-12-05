@@ -1,7 +1,7 @@
 {
   "uuid": "com.mrpoundsign.towncrier.sbcompat",
   "name": "Streamer.bot C# Sidecar (Native • Unsandboxed C# Runtime)",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "mrpoundsign",
   "description": "Optional .NET 8 Roslyn C# runtime for imported Streamer.bot Execute C# Code and Execute C# Method sub-actions.",
   "binaries": {
