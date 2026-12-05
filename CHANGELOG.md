@@ -4,7 +4,10 @@ All notable changes to **TownCrier-SBCompat** will be documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
+- Added cross-platform self-contained GitHub Actions release builds for `linux/amd64`, `darwin/amd64`, and `darwin/arm64` alongside `windows/amd64`, with a consolidated `SHA256SUMS.txt`.
 - Added Phase 5 Twitch Helix bindings to `IInlineInvokeProxy` / `CphProxy.Platforms.cs`: Polls (`TwitchPollCreate`, `TwitchPollArchive`, `TwitchPollTerminate`), Predictions (`TwitchPredictionCreate`, `TwitchPredictionCancel`, `TwitchPredictionLock`, `TwitchPredictionResolve`), Whispers (`SendWhisper`), Warnings (`TwitchWarnUser`), Moderator & VIP management (`TwitchAddModerator`, `TwitchRemoveModerator`, `TwitchAddVip`, `TwitchRemoveVip`, `TwitchGetVips`), Clip queries (`GetAllClips`, `GetClips`, `GetClipsForUser`, `GetClipsForUserById`, `GetClipsForGame` overloads), and Custom Reward property/cap updates (`UpdateReward`, `UpdateRewardTitle`, `UpdateRewardPrompt`, `UpdateRewardBackgroundColor`, `UpdateRewardCost`, `UpdateRewardCooldown`, `UpdateRewardMaxPerStream`, `UpdateRewardMaxPerUserPerStream`) alongside additive `PlatformActionRequest`/`PlatformActionResponse` fields in `proto/plugin/v1/bot.proto`.
 - Upgraded plugin ABI compatibility to `v1.2.0` (`TcrpFraming.ABIMinHostMinor = 2`, declaring `"bot.obs.v1"`, `"bot.groups.v1"`, `"bot.sound.v1"`, `"bot.platform.v1"`, and `"bot.control.v1"`).
 - Added ~48 OBS Studio v5 methods on `CPH` / `IInlineInvokeProxy` (`CphProxy.Obs.cs`), including connection status/control, scene switching, source visibility (`0=Visible, 1=Hidden, 2=Toggle`) & scene/group randomization, source/scene filter state (`0=Enabled, 1=Disabled, 2=Toggle`), audio mute, GDI text / Browser / Image / Media / Color source updates, media playback controls, recording/streaming/replay buffer, screenshots, and `ObsSendRaw` / `ObsSendBatchRaw`.
