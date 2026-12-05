@@ -47,6 +47,31 @@ public sealed partial class CphProxy
         };
     }
 
+    public string TwitchOAuthToken => GetTwitchCredentialField("token");
+    public string TwitchClientId => GetTwitchCredentialField("clientId");
+
+    private string GetTwitchCredentialField(string field)
+    {
+        var resp = _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "oauth_credentials",
+        });
+        if (resp is null || string.IsNullOrWhiteSpace(resp.JsonResult))
+        {
+            return string.Empty;
+        }
+        try
+        {
+            var obj = JObject.Parse(resp.JsonResult);
+            return (string?)obj[field] ?? string.Empty;
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
     public TwitchUserInfoEx? TwitchGetExtendedUserInfoByLogin(string userLogin)
         => FetchTwitchExtendedUser("lookup_user", userLogin);
 
@@ -557,6 +582,24 @@ public sealed partial class CphProxy
         }) is not null;
     }
 
+    public bool TwitchApproveAutoHeldMessage(string heldMessageId) => ResolveTwitchAutoHeldMessage(heldMessageId, "ALLOW");
+    public bool TwitchDenyAutoHeldMessage(string heldMessageId) => ResolveTwitchAutoHeldMessage(heldMessageId, "DENY");
+
+    private bool ResolveTwitchAutoHeldMessage(string heldMessageId, string action)
+    {
+        if (string.IsNullOrWhiteSpace(heldMessageId))
+        {
+            return false;
+        }
+        return _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "automod_resolve",
+            Target = heldMessageId.Trim(),
+            Mode = action,
+        }) is not null;
+    }
+
     public bool TwitchAddModerator(string userName) => MutateTwitchRole("add_moderator", userName);
     public bool TwitchRemoveModerator(string userName) => MutateTwitchRole("remove_moderator", userName);
     public bool TwitchAddVip(string userName) => MutateTwitchRole("add_vip", userName);
@@ -800,6 +843,45 @@ public sealed partial class CphProxy
             UserLogin = resp.ResolvedUser,
             UserName = string.IsNullOrWhiteSpace(resp.ResolvedDisplay) ? resp.ResolvedUser : resp.ResolvedDisplay,
         };
+    }
+
+    public List<YouTubeBroadcastInfo> YouTubeGetMonitoredBroadcasts()
+    {
+        var resp = _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "youtube",
+            Operation = "monitored_broadcasts",
+        });
+        var result = new List<YouTubeBroadcastInfo>();
+        if (resp is null || string.IsNullOrWhiteSpace(resp.JsonResult))
+        {
+            return result;
+        }
+        try
+        {
+            var arr = JArray.Parse(resp.JsonResult);
+            foreach (var item in arr)
+            {
+                if (item is not JObject obj)
+                {
+                    continue;
+                }
+                result.Add(new YouTubeBroadcastInfo
+                {
+                    MonitoredAt = DateTime.UtcNow,
+                    Id = (string?)obj["id"] ?? string.Empty,
+                    ChannelId = (string?)obj["channelId"] ?? string.Empty,
+                    LiveChatId = (string?)obj["liveChatId"] ?? string.Empty,
+                    Title = (string?)obj["title"] ?? string.Empty,
+                    Status = (string?)obj["status"] ?? "live",
+                });
+            }
+        }
+        catch
+        {
+            // Ignore malformed JSON responses from host.
+        }
+        return result;
     }
 
     public bool YouTubeSetTitle(string title, string? broadcastId = null)

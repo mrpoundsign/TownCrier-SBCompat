@@ -4,6 +4,9 @@ All notable changes to **TownCrier-SBCompat** will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Added `TwitchOAuthToken`, `TwitchClientId`, `TwitchApproveAutoHeldMessage`, `TwitchDenyAutoHeldMessage`, and `YouTubeGetMonitoredBroadcasts` bindings to `IInlineInvokeProxy` / `CphProxy.Platforms.cs`.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added

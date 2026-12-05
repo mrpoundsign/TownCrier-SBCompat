@@ -248,6 +248,22 @@ internal sealed class FakeHostBridge : IHostBridge
                 JsonResult = "[{\"id\":\"clip-1\",\"url\":\"https://clips.twitch.tv/clip-1\",\"title\":\"Pog\",\"creator_id\":\"42\",\"view_count\":99,\"is_featured\":true,\"created_at\":\"2026-01-01T00:00:00Z\"}]",
             };
         }
+        if (request.Operation == "oauth_credentials")
+        {
+            return new PlatformActionResponse
+            {
+                UserExists = true,
+                JsonResult = "{\"token\":\"mock-oauth-tok\",\"clientId\":\"mock-client-id\"}",
+            };
+        }
+        if (request.Operation == "monitored_broadcasts")
+        {
+            return new PlatformActionResponse
+            {
+                UserExists = true,
+                JsonResult = "[{\"id\":\"yt-vid-1\",\"channelId\":\"UC999\",\"liveChatId\":\"lc-999\",\"title\":\"Chill Stream\",\"status\":\"live\"}]",
+            };
+        }
         return new PlatformActionResponse
         {
             UserExists = true,
@@ -900,5 +916,62 @@ public sealed class SBCompatTests
         Assert.Null(resp.Error);
         Assert.True(resp.ContinueChain);
         Assert.Equal("True|id-999|True|True|True|True|1|vipone|1|clip-1|1|True", resp.UpdatedArgs.Args["summary"].StringVal);
+    }
+
+    [Fact]
+    public void ChatRDScripts_AutoModOAuthAndYouTubeMonitoredBroadcastsCompileAndRun()
+    {
+        var code = """
+            using System;
+            using System.Collections.Generic;
+            using System.Net;
+            using Newtonsoft.Json;
+            using Newtonsoft.Json.Linq;
+            using Streamer.bot.Plugin.Interface.Model;
+            using Twitch.Common.Models.Api;
+
+            public class CPHInline
+            {
+                public bool Execute()
+                {
+                    string tok = CPH.TwitchOAuthToken;
+                    string cid = CPH.TwitchClientId;
+                    bool appOk = CPH.TwitchApproveAutoHeldMessage("held-1");
+                    bool denyOk = CPH.TwitchDenyAutoHeldMessage("held-2");
+
+                    List<YouTubeBroadcastInfo> broadcasts = CPH.YouTubeGetMonitoredBroadcasts();
+                    foreach (YouTubeBroadcastInfo b in broadcasts)
+                    {
+                        CPH.SendYouTubeMessage("Hello YT", false, true, b.Id);
+                    }
+
+                    CPH.SetArgument("out", $"{tok}|{cid}|{appOk}|{denyOk}|{broadcasts.Count}|{broadcasts[0].Id}|{broadcasts[0].LiveChatId}");
+                    return true;
+                }
+            }
+            """;
+
+        using var cache = new ScriptCache();
+        var host = new FakeHostBridge();
+
+        var resp = cache.HandleRunAction(new RunActionRequest
+        {
+            ActionId = "run_csharp_script",
+            Args = new ActionArgs
+            {
+                Args =
+                {
+                    ["__tc_script_id"] = new ActionValue { StringVal = "chatrd-test" },
+                    ["__tc_script_code"] = new ActionValue { StringVal = code },
+                },
+            },
+        }, host);
+
+        Assert.Null(resp.Error);
+        Assert.True(resp.ContinueChain);
+        Assert.Equal("mock-oauth-tok|mock-client-id|True|True|1|yt-vid-1|lc-999", resp.UpdatedArgs.Args["out"].StringVal);
+        Assert.Contains(host.PlatformRequests, r => r.Platform == "twitch" && r.Operation == "automod_resolve" && r.Target == "held-1" && r.Mode == "ALLOW");
+        Assert.Contains(host.PlatformRequests, r => r.Platform == "twitch" && r.Operation == "automod_resolve" && r.Target == "held-2" && r.Mode == "DENY");
+        Assert.Contains(host.SentChats, c => c.Platform == "youtube" && c.Text == "Hello YT");
     }
 }

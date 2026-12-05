@@ -123,6 +123,8 @@ namespace Streamer.bot.Plugin.Interface
 
         TwitchUserInfo? TwitchGetBroadcaster();
         TwitchUserInfo? TwitchGetBot();
+        string TwitchOAuthToken { get; }
+        string TwitchClientId { get; }
         TwitchUserInfoEx? TwitchGetExtendedUserInfoByLogin(string userLogin);
         TwitchUserInfoEx? TwitchGetExtendedUserInfoById(string userId);
         void TwitchReplyToMessage(string message, string replyId, bool useBot = true, bool fallback = true);
@@ -167,6 +169,8 @@ namespace Streamer.bot.Plugin.Interface
         void TwitchPredictionResolve(string predictionId, string winningId);
         bool SendWhisper(string userName, string message, bool bot = true);
         bool TwitchWarnUser(string userName, string reason);
+        bool TwitchApproveAutoHeldMessage(string heldMessageId);
+        bool TwitchDenyAutoHeldMessage(string heldMessageId);
         bool TwitchAddModerator(string userName);
         bool TwitchRemoveModerator(string userName);
         bool TwitchAddVip(string userName);
@@ -203,6 +207,7 @@ namespace Streamer.bot.Plugin.Interface
 
         YouTubeUserInfo? YouTubeGetBroadcaster();
         YouTubeUserInfo? YouTubeGetBot();
+        List<YouTubeBroadcastInfo> YouTubeGetMonitoredBroadcasts();
         bool YouTubeSetTitle(string title, string? broadcastId = null);
         bool YouTubeSetDescription(string description, string? broadcastId = null);
         bool YouTubeTimeoutUserById(string userId, int duration, string? broadcastId = null);
