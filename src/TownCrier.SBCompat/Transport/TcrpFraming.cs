@@ -7,7 +7,7 @@ namespace TownCrier.SBCompat.Transport;
 public static class TcrpFraming
 {
     public const ushort ABIMajor = 1;
-    public const ushort ABIMinHostMinor = 1;
+    public const ushort ABIMinHostMinor = 2;
     public const int MaxFrameBytes = 16 * 1024 * 1024;
     public const string EnvIPCAddr = "TOWNCRIER_IPC_ADDR";
     public const string EnvIPCToken = "TOWNCRIER_IPC_TOKEN";

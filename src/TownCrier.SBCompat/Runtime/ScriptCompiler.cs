@@ -51,17 +51,23 @@ public static class ScriptCompiler
     private const string GlobalUsingsSource = """
         global using System;
         global using System.Collections.Generic;
+        global using System.Globalization;
         global using System.IO;
         global using System.Linq;
+        global using System.Net;
         global using System.Net.Http;
         global using System.Text;
         global using System.Text.Json;
         global using System.Text.RegularExpressions;
         global using System.Threading;
         global using System.Threading.Tasks;
+        global using Newtonsoft.Json;
+        global using Newtonsoft.Json.Linq;
         global using Streamer.bot.Common.Events;
         global using Streamer.bot.Plugin.Interface;
         global using Streamer.bot.Plugin.Interface.Enums;
+        global using Streamer.bot.Plugin.Interface.Model;
+        global using Twitch.Common.Models.Api;
         """;
 
     private static readonly ConcurrentDictionary<string, MetadataReference> ReferenceCache = new(StringComparer.OrdinalIgnoreCase);
@@ -210,6 +216,7 @@ public static class ScriptCompiler
         TryAddPath(typeof(Enumerable).Assembly.Location);
         TryAddPath(typeof(System.Text.RegularExpressions.Regex).Assembly.Location);
         TryAddPath(typeof(HttpClient).Assembly.Location);
+        TryAddPath(typeof(Newtonsoft.Json.JsonConvert).Assembly.Location);
         TryAddPath(typeof(CPHInlineBase).Assembly.Location);
 
         if (additionalReferences is not null)

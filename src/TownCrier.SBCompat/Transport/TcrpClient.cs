@@ -176,7 +176,7 @@ public sealed class TcrpClient : IHostBridge, IAsyncDisposable
                 Major = TcrpFraming.ABIMajor,
                 Minor = TcrpFraming.ABIMinHostMinor,
                 Patch = 0,
-                MinHostMinor = 1,
+                MinHostMinor = 2,
             },
             RequiredCapabilities =
             {
@@ -189,6 +189,11 @@ public sealed class TcrpClient : IHostBridge, IAsyncDisposable
                 "bot.variables.v1",
                 "bot.actions.v1",
                 "compat.streamerbot.v1",
+                "bot.obs.v1",
+                "bot.groups.v1",
+                "bot.sound.v1",
+                "bot.platform.v1",
+                "bot.control.v1",
             },
             Permissions = new Permissions
             {
@@ -327,6 +332,16 @@ public sealed class TcrpClient : IHostBridge, IAsyncDisposable
             },
         });
 
+    public void EmitTrigger(string triggerId, ActionArgs args)
+        => CallHostSync(new PluginEnvelope
+        {
+            EmitTrigger = new EmitTriggerRequest
+            {
+                TriggerId = triggerId ?? string.Empty,
+                Args = args ?? new ActionArgs(),
+            },
+        });
+
     public void RunBotAction(string actionIdOrName, ActionArgs args, bool runImmediately)
         => CallHostSync(new PluginEnvelope
         {
@@ -337,6 +352,43 @@ public sealed class TcrpClient : IHostBridge, IAsyncDisposable
                 RunImmediately = runImmediately,
             },
         });
+
+    public OBSResponse? ObsCall(OBSRequest request)
+    {
+        var resp = CallHostSync(new PluginEnvelope { ObsRequest = request });
+        return resp.Ok ? resp.ObsResponse : null;
+    }
+
+    public double PlaySound(PlaySoundRequest request)
+    {
+        var timeoutMs = request.FinishBeforeContinuing ? 305_000 : 15_000;
+        var resp = CallHostSync(new PluginEnvelope { PlaySound = request }, timeoutMs);
+        return resp.Ok && resp.PlaySound is not null ? resp.PlaySound.DurationSeconds : 0.0;
+    }
+
+    public GroupResponse? GroupOp(GroupRequest request)
+    {
+        var resp = CallHostSync(new PluginEnvelope { GroupRequest = request });
+        return resp.Ok ? resp.GroupResponse : null;
+    }
+
+    public ListVarsResponse? ListVars(ListVarsRequest request)
+    {
+        var resp = CallHostSync(new PluginEnvelope { ListVars = request });
+        return resp.Ok ? resp.ListVars : null;
+    }
+
+    public PlatformActionResponse? PlatformAction(PlatformActionRequest request)
+    {
+        var resp = CallHostSync(new PluginEnvelope { PlatformAction = request }, 15_000);
+        return resp.Ok ? resp.PlatformAction : null;
+    }
+
+    public BotControlResponse? BotControl(BotControlRequest request)
+    {
+        var resp = CallHostSync(new PluginEnvelope { BotControl = request });
+        return resp.Ok ? resp.BotControl : null;
+    }
 
     private static (string host, int port) ParseHostPort(string addr)
     {
