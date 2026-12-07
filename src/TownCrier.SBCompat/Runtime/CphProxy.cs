@@ -197,6 +197,247 @@ public sealed partial class CphProxy : IInlineInvokeProxy
     public List<UserVariableValue<T>> GetKickUsersVar<T>(string varName, bool persisted = true)
         => GetPlatformUsersVar<T>("kick", varName);
 
+    public void IncrementOrCreateTwitchUsersVarById(List<string> userIds, string varName, object value, bool persisted = true)
+        => IncrementPlatformUsersVarById("twitch", userIds, varName, value);
+
+    public void IncrementOrCreateYouTubeUsersVarById(List<string> userIds, string varName, object value, bool persisted = true)
+        => IncrementPlatformUsersVarById("youtube", userIds, varName, value);
+
+    public void IncrementOrCreateKickUsersVarById(List<string> userIds, string varName, object value, bool persisted = true)
+        => IncrementPlatformUsersVarById("kick", userIds, varName, value);
+
+    public void IncrementAllTwitchUsersVar(string varName, object value, bool persisted = true)
+        => IncrementAllPlatformUsersVar("twitch", varName, value);
+
+    public void IncrementAllYouTubeUsersVar(string varName, object value, bool persisted = true)
+        => IncrementAllPlatformUsersVar("youtube", varName, value);
+
+    public void IncrementAllKickUsersVar(string varName, object value, bool persisted = true)
+        => IncrementAllPlatformUsersVar("kick", varName, value);
+
+    private void IncrementPlatformUsersVarById(string platform, List<string> userIds, string varName, object value)
+    {
+        if (userIds is null || userIds.Count == 0 || string.IsNullOrWhiteSpace(varName))
+        {
+            return;
+        }
+        var req = new PlatformActionRequest
+        {
+            Platform = platform,
+            Operation = "increment_users_var",
+            Target = varName.Trim(),
+            Text = Convert.ToString(value ?? 1, CultureInfo.InvariantCulture) ?? "1",
+        };
+        foreach (var uid in userIds)
+        {
+            if (!string.IsNullOrWhiteSpace(uid))
+            {
+                req.Choices.Add(uid.Trim());
+            }
+        }
+        if (req.Choices.Count > 0)
+        {
+            _host.PlatformAction(req);
+        }
+    }
+
+    private void IncrementAllPlatformUsersVar(string platform, string varName, object value)
+    {
+        if (string.IsNullOrWhiteSpace(varName))
+        {
+            return;
+        }
+        _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = platform,
+            Operation = "increment_all_users_var",
+            Target = varName.Trim(),
+            Text = Convert.ToString(value ?? 1, CultureInfo.InvariantCulture) ?? "1",
+        });
+    }
+
+    public void SendTrovoMessage(string message, bool bot = true)
+        => LogDebug("SendTrovoMessage ignored: Trovo is not a supported TownCrier platform.");
+
+    public List<UserVariableValue<T>> GetTrovoUsersVar<T>(string varName, bool persisted = true)
+    {
+        LogDebug("GetTrovoUsersVar returning empty list: Trovo is not a supported TownCrier platform.");
+        return [];
+    }
+
+    public T? GetTrovoUserVarById<T>(string userId, string varName, bool persisted = true)
+    {
+        LogDebug("GetTrovoUserVarById returning default: Trovo is not a supported TownCrier platform.");
+        return default;
+    }
+
+    public void IncrementOrCreateTrovoUsersVarById(List<string> userIds, string varName, object value, bool persisted = true)
+        => LogDebug("IncrementOrCreateTrovoUsersVarById ignored: Trovo is not a supported TownCrier platform.");
+
+    public void ShowToastNotification(string id, string title, string message, string? attribution = null, string? iconPath = null)
+    {
+        var body = string.IsNullOrWhiteSpace(attribution) ? (message ?? string.Empty) : $"{message ?? string.Empty}\n— {attribution}";
+        _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "send_notification",
+            Text = title ?? string.Empty,
+            Description = body,
+        });
+    }
+
+    public void ShowToastNotification(string title, string message)
+        => ShowToastNotification(string.Empty, title, message, null, null);
+
+    public bool DiscordPostTextToWebhook(string webhookUrl, string content, string? username = null, string? avatarUrl = null)
+    {
+        if (string.IsNullOrWhiteSpace(webhookUrl))
+        {
+            return false;
+        }
+        var resp = _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "discord_webhook",
+            Target = webhookUrl.Trim(),
+            Text = content ?? string.Empty,
+            Description = username ?? string.Empty,
+            Prompt = avatarUrl ?? string.Empty,
+        });
+        return resp?.UserExists ?? false;
+    }
+
+    public void KeyboardPress(string keys)
+        => LogWarn($"CPH.KeyboardPress({keys}) is disabled in TownCrier-SBCompat for security.");
+
+    public int AddQuoteForTwitch(string userId, string quote, bool byId = false)
+    {
+        if (string.IsNullOrWhiteSpace(quote))
+        {
+            return 0;
+        }
+        var resp = _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "quote_add",
+            Target = userId ?? string.Empty,
+            Text = quote,
+            Mode = byId ? "by_id" : "by_name",
+        });
+        return resp is not null && int.TryParse(resp.ResolvedId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0;
+    }
+
+    public QuoteData? GetQuote(int quoteId)
+    {
+        if (quoteId <= 0)
+        {
+            return null;
+        }
+        var resp = _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "quote_get",
+            Cost = quoteId,
+        });
+        if (resp is null || !resp.UserExists || string.IsNullOrWhiteSpace(resp.JsonResult))
+        {
+            return null;
+        }
+        try
+        {
+            using var doc = JsonDocument.Parse(resp.JsonResult);
+            var root = doc.RootElement;
+            var tsUnix = root.TryGetProperty("timestamp", out var tsEl) && tsEl.TryGetInt64(out var tsVal) ? tsVal : 0;
+            return new QuoteData
+            {
+                Id = root.TryGetProperty("id", out var idEl) && idEl.TryGetInt32(out var idVal) ? idVal : quoteId,
+                Platform = root.TryGetProperty("platform", out var pEl) ? pEl.GetString() ?? "twitch" : "twitch",
+                UserId = root.TryGetProperty("user_id", out var uidEl) ? uidEl.GetString() ?? string.Empty : string.Empty,
+                User = root.TryGetProperty("user_name", out var unEl) ? unEl.GetString() ?? string.Empty : string.Empty,
+                GameName = root.TryGetProperty("game_name", out var gEl) ? gEl.GetString() ?? string.Empty : string.Empty,
+                Quote = root.TryGetProperty("quote", out var qEl) ? qEl.GetString() ?? string.Empty : string.Empty,
+                Timestamp = tsUnix > 0 ? DateTimeOffset.FromUnixTimeSeconds(tsUnix).UtcDateTime : DateTime.MinValue,
+            };
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public int GetQuoteCount()
+    {
+        var resp = _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "quote_count",
+        });
+        return resp is not null && int.TryParse(resp.ResolvedId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var count) ? count : 0;
+    }
+
+    public bool DeleteQuote(int quoteId)
+    {
+        if (quoteId <= 0)
+        {
+            return false;
+        }
+        var resp = _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "quote_delete",
+            Cost = quoteId,
+        });
+        return resp?.UserExists ?? false;
+    }
+
+    public void StreamDeckSetTitle(string buttonId, string title)
+    {
+        if (string.IsNullOrWhiteSpace(buttonId))
+        {
+            return;
+        }
+        _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "deck_visual_set",
+            Target = buttonId.Trim(),
+            Mode = "title",
+            Text = title ?? string.Empty,
+        });
+    }
+
+    public void StreamDeckSetBackgroundColor(string buttonId, string color)
+    {
+        if (string.IsNullOrWhiteSpace(buttonId))
+        {
+            return;
+        }
+        _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "deck_visual_set",
+            Target = buttonId.Trim(),
+            Mode = "background_color",
+            Color = color ?? string.Empty,
+        });
+    }
+
+    public void StreamDeckSetValue(string buttonId, string value)
+    {
+        if (string.IsNullOrWhiteSpace(buttonId))
+        {
+            return;
+        }
+        _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "deck_visual_set",
+            Target = buttonId.Trim(),
+            Mode = "value",
+            Text = value ?? string.Empty,
+        });
+    }
+
     private T? GetPlatformUserVar<T>(string platform, string userIdOrName, string varName)
     {
         if (!_host.TryGetVar(VarScope.UserPersistent, platform, userIdOrName, varName, out var val))

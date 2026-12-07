@@ -58,6 +58,32 @@ namespace Streamer.bot.Plugin.Interface
         void UnsetKickUserVarById(string userId, string varName, bool persisted = true);
         List<UserVariableValue<T>> GetKickUsersVar<T>(string varName, bool persisted = true);
 
+        void IncrementOrCreateTwitchUsersVarById(List<string> userIds, string varName, object value, bool persisted = true);
+        void IncrementOrCreateYouTubeUsersVarById(List<string> userIds, string varName, object value, bool persisted = true);
+        void IncrementOrCreateKickUsersVarById(List<string> userIds, string varName, object value, bool persisted = true);
+        void IncrementAllTwitchUsersVar(string varName, object value, bool persisted = true);
+        void IncrementAllYouTubeUsersVar(string varName, object value, bool persisted = true);
+        void IncrementAllKickUsersVar(string varName, object value, bool persisted = true);
+
+        void SendTrovoMessage(string message, bool bot = true);
+        List<UserVariableValue<T>> GetTrovoUsersVar<T>(string varName, bool persisted = true);
+        T? GetTrovoUserVarById<T>(string userId, string varName, bool persisted = true);
+        void IncrementOrCreateTrovoUsersVarById(List<string> userIds, string varName, object value, bool persisted = true);
+
+        void ShowToastNotification(string id, string title, string message, string? attribution = null, string? iconPath = null);
+        void ShowToastNotification(string title, string message);
+        bool DiscordPostTextToWebhook(string webhookUrl, string content, string? username = null, string? avatarUrl = null);
+        void KeyboardPress(string keys);
+
+        int AddQuoteForTwitch(string userId, string quote, bool byId = false);
+        QuoteData? GetQuote(int quoteId);
+        int GetQuoteCount();
+        bool DeleteQuote(int quoteId);
+
+        void StreamDeckSetTitle(string buttonId, string title);
+        void StreamDeckSetBackgroundColor(string buttonId, string color);
+        void StreamDeckSetValue(string buttonId, string value);
+
         bool AddGroup(string groupName);
         bool DeleteGroup(string groupName);
         bool GroupExists(string groupName);
@@ -125,8 +151,18 @@ namespace Streamer.bot.Plugin.Interface
         TwitchUserInfo? TwitchGetBot();
         string TwitchOAuthToken { get; }
         string TwitchClientId { get; }
+        TwitchUserInfo? TwitchGetUserInfoByLogin(string userLogin);
+        TwitchUserInfo? TwitchGetUserInfoById(string userId);
         TwitchUserInfoEx? TwitchGetExtendedUserInfoByLogin(string userLogin);
         TwitchUserInfoEx? TwitchGetExtendedUserInfoById(string userId);
+        bool TwitchAddChannelTag(string tag);
+        bool TwitchRemoveChannelTag(string tag);
+        bool TwitchAddBlockedTerm(string term);
+        void TwitchRewardGroupEnable(string groupName);
+        void TwitchRewardGroupDisable(string groupName);
+        void TwitchRewardGroupPause(string groupName);
+        void TwitchRewardGroupUnPause(string groupName);
+        List<TwitchRewardCounter> TwitchGetRewardUserCounters(string rewardId, bool persisted = true);
         void TwitchReplyToMessage(string message, string replyId, bool useBot = true, bool fallback = true);
         void TwitchAnnounce(string message, bool bot = false, string? color = null, bool fallback = true);
         void TwitchTimeoutUser(string userName, int duration, string? reason = null, bool throwOnError = false);

@@ -72,6 +72,36 @@ public sealed partial class CphProxy
         }
     }
 
+    public TwitchUserInfo? TwitchGetUserInfoByLogin(string userLogin)
+        => FetchTwitchBasicUser("lookup_user", userLogin);
+
+    public TwitchUserInfo? TwitchGetUserInfoById(string userId)
+        => FetchTwitchBasicUser("lookup_user_by_id", userId);
+
+    private TwitchUserInfo? FetchTwitchBasicUser(string op, string target)
+    {
+        if (string.IsNullOrWhiteSpace(target))
+        {
+            return null;
+        }
+        var resp = _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = op,
+            Target = target.Trim(),
+        });
+        if (resp is null || !resp.UserExists)
+        {
+            return null;
+        }
+        return new TwitchUserInfo
+        {
+            UserId = resp.ResolvedId,
+            UserLogin = resp.ResolvedUser,
+            UserName = string.IsNullOrWhiteSpace(resp.ResolvedDisplay) ? resp.ResolvedUser : resp.ResolvedDisplay,
+        };
+    }
+
     public TwitchUserInfoEx? TwitchGetExtendedUserInfoByLogin(string userLogin)
         => FetchTwitchExtendedUser("lookup_user", userLogin);
 
@@ -350,6 +380,48 @@ public sealed partial class CphProxy
         return _host.PlatformAction(req) is not null;
     }
 
+    public bool TwitchAddChannelTag(string tag)
+    {
+        if (string.IsNullOrWhiteSpace(tag))
+        {
+            return false;
+        }
+        return _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "add_channel_tag",
+            Text = tag.Trim(),
+        }) is not null;
+    }
+
+    public bool TwitchRemoveChannelTag(string tag)
+    {
+        if (string.IsNullOrWhiteSpace(tag))
+        {
+            return false;
+        }
+        return _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "remove_channel_tag",
+            Text = tag.Trim(),
+        }) is not null;
+    }
+
+    public bool TwitchAddBlockedTerm(string term)
+    {
+        if (string.IsNullOrWhiteSpace(term))
+        {
+            return false;
+        }
+        return _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "add_blocked_term",
+            Text = term.Trim(),
+        }) is not null;
+    }
+
     public ClipData? CreateClip(string? title = null, int duration = 30)
     {
         var resp = _host.PlatformAction(new PlatformActionRequest
@@ -424,6 +496,66 @@ public sealed partial class CphProxy
     public void DisableReward(string rewardId) => ToggleRewardState(rewardId, "disable");
     public void PauseReward(string rewardId) => ToggleRewardState(rewardId, "pause");
     public void UnPauseReward(string rewardId) => ToggleRewardState(rewardId, "unpause");
+
+    public void TwitchRewardGroupEnable(string groupName) => ToggleRewardGroupState(groupName, "enable");
+    public void TwitchRewardGroupDisable(string groupName) => ToggleRewardGroupState(groupName, "disable");
+    public void TwitchRewardGroupPause(string groupName) => ToggleRewardGroupState(groupName, "pause");
+    public void TwitchRewardGroupUnPause(string groupName) => ToggleRewardGroupState(groupName, "unpause");
+
+    private void ToggleRewardGroupState(string groupName, string mode)
+    {
+        if (string.IsNullOrWhiteSpace(groupName))
+        {
+            return;
+        }
+        _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "toggle_reward_group",
+            Target = groupName.Trim(),
+            Mode = mode,
+        });
+    }
+
+    public List<TwitchRewardCounter> TwitchGetRewardUserCounters(string rewardId, bool persisted = true)
+    {
+        if (string.IsNullOrWhiteSpace(rewardId))
+        {
+            return [];
+        }
+        var resp = _host.PlatformAction(new PlatformActionRequest
+        {
+            Platform = "twitch",
+            Operation = "reward_user_counters",
+            RewardId = rewardId.Trim(),
+        });
+        if (resp is null || string.IsNullOrWhiteSpace(resp.JsonResult))
+        {
+            return [];
+        }
+        try
+        {
+            var arr = JArray.Parse(resp.JsonResult);
+            var outList = new List<TwitchRewardCounter>(arr.Count);
+            foreach (var item in arr)
+            {
+                var unix = item.Value<long?>("last_redeemed") ?? 0;
+                outList.Add(new TwitchRewardCounter
+                {
+                    UserId = item.Value<string>("user_id") ?? string.Empty,
+                    UserLogin = item.Value<string>("user_login") ?? string.Empty,
+                    UserName = item.Value<string>("user_name") ?? string.Empty,
+                    Count = item.Value<int?>("count") ?? 0,
+                    LastRedeemed = unix > 0 ? DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime : DateTime.MinValue,
+                });
+            }
+            return outList;
+        }
+        catch
+        {
+            return [];
+        }
+    }
 
     private void ToggleRewardState(string rewardId, string mode)
     {

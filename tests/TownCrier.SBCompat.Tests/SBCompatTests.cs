@@ -264,6 +264,44 @@ internal sealed class FakeHostBridge : IHostBridge
                 JsonResult = "[{\"id\":\"yt-vid-1\",\"channelId\":\"UC999\",\"liveChatId\":\"lc-999\",\"title\":\"Chill Stream\",\"status\":\"live\"}]",
             };
         }
+        if (request.Operation == "reward_user_counters")
+        {
+            return new PlatformActionResponse
+            {
+                JsonResult = "[{\"user_id\":\"u-7\",\"user_login\":\"redeemer\",\"user_name\":\"Redeemer\",\"count\":3,\"last_redeemed\":1700000000}]",
+            };
+        }
+        if (request.Operation == "quote_add")
+        {
+            return new PlatformActionResponse
+            {
+                UserExists = true,
+                ResolvedId = "7",
+            };
+        }
+        if (request.Operation == "quote_get")
+        {
+            return new PlatformActionResponse
+            {
+                UserExists = true,
+                JsonResult = "{\"id\":7,\"platform\":\"twitch\",\"user_id\":\"u-1\",\"user_name\":\"Alice\",\"game_name\":\"Coding\",\"quote\":\"Ship it!\",\"timestamp\":1700000000}",
+            };
+        }
+        if (request.Operation == "quote_count")
+        {
+            return new PlatformActionResponse
+            {
+                UserExists = true,
+                ResolvedId = "1",
+            };
+        }
+        if (request.Operation == "quote_delete")
+        {
+            return new PlatformActionResponse
+            {
+                UserExists = true,
+            };
+        }
         return new PlatformActionResponse
         {
             UserExists = true,
@@ -973,5 +1011,88 @@ public sealed class SBCompatTests
         Assert.Contains(host.PlatformRequests, r => r.Platform == "twitch" && r.Operation == "automod_resolve" && r.Target == "held-1" && r.Mode == "ALLOW");
         Assert.Contains(host.PlatformRequests, r => r.Platform == "twitch" && r.Operation == "automod_resolve" && r.Target == "held-2" && r.Mode == "DENY");
         Assert.Contains(host.SentChats, c => c.Platform == "youtube" && c.Text == "Hello YT");
+    }
+
+    [Fact]
+    public void CommunityAuditParityMethods_CompileAndRun()
+    {
+        var code = """
+            using System;
+            using System.Collections.Generic;
+            using Streamer.bot.Plugin.Interface.Model;
+
+            public class CPHInline
+            {
+                public bool Execute()
+                {
+                    CPH.ShowToastNotification("id-1", "Hi", "Message", "Attr");
+                    CPH.ShowToastNotification("Hi2", "Message2");
+                    bool wh = CPH.DiscordPostTextToWebhook("https://discord.com/api/webhooks/1/a", "hello", "Bot");
+
+                    var u1 = CPH.TwitchGetUserInfoByLogin("alice");
+                    var u2 = CPH.TwitchGetUserInfoById("99");
+                    bool tagAdd = CPH.TwitchAddChannelTag("TTS");
+                    bool tagRem = CPH.TwitchRemoveChannelTag("Old");
+                    bool blk = CPH.TwitchAddBlockedTerm("spam");
+                    CPH.TwitchRewardGroupEnable("Alerts");
+                    CPH.TwitchRewardGroupDisable("Alerts");
+                    CPH.TwitchRewardGroupPause("Alerts");
+                    CPH.TwitchRewardGroupUnPause("Alerts");
+                    var counters = CPH.TwitchGetRewardUserCounters("rw-1");
+
+                    var ids = new List<string> { "u1", "u2" };
+                    CPH.IncrementOrCreateTwitchUsersVarById(ids, "pts", 5);
+                    CPH.IncrementOrCreateYouTubeUsersVarById(ids, "pts", 2);
+                    CPH.IncrementOrCreateKickUsersVarById(ids, "pts", 3);
+                    CPH.IncrementAllTwitchUsersVar("pts", 1);
+                    CPH.IncrementAllYouTubeUsersVar("pts", 1);
+                    CPH.IncrementAllKickUsersVar("pts", 1);
+
+                    int qId = CPH.AddQuoteForTwitch("Alice", "Ship it!");
+                    var q = CPH.GetQuote(qId);
+                    int qCount = CPH.GetQuoteCount();
+                    bool qDel = CPH.DeleteQuote(qId);
+
+                    CPH.StreamDeckSetTitle("btn-1", "ON AIR");
+                    CPH.StreamDeckSetBackgroundColor("btn-1", "#22C55E");
+                    CPH.StreamDeckSetValue("btn-1", "42");
+
+                    CPH.SendTrovoMessage("hi");
+                    var trList = CPH.GetTrovoUsersVar<int>("pts");
+                    int trOne = CPH.GetTrovoUserVarById<int>("u1", "pts");
+                    CPH.IncrementOrCreateTrovoUsersVarById(ids, "pts", 1);
+                    CPH.KeyboardPress("CTRL+A");
+
+                    CPH.SetArgument("out", $"{wh}|{u1?.UserLogin}|{u2?.UserId}|{tagAdd}|{tagRem}|{blk}|{counters.Count}|{counters[0].Count}|{qId}|{q?.Quote}|{qCount}|{qDel}|{trList.Count}|{trOne}");
+                    return true;
+                }
+            }
+            """;
+
+        using var cache = new ScriptCache();
+        var host = new FakeHostBridge();
+
+        var resp = cache.HandleRunAction(new RunActionRequest
+        {
+            ActionId = "run_csharp_script",
+            Args = new ActionArgs
+            {
+                Args =
+                {
+                    ["__tc_script_id"] = new ActionValue { StringVal = "audit-parity-test" },
+                    ["__tc_script_code"] = new ActionValue { StringVal = code },
+                },
+            },
+        }, host);
+
+        Assert.Null(resp.Error);
+        Assert.True(resp.ContinueChain);
+        Assert.Equal("True|alice|99|True|True|True|1|3|7|Ship it!|1|True|0|0", resp.UpdatedArgs.Args["out"].StringVal);
+        Assert.Contains(host.Logs, l => l.Level == LogLevel.Warn && l.Message.Contains("KeyboardPress"));
+        Assert.Contains(host.PlatformRequests, r => r.Operation == "send_notification" && r.Text == "Hi");
+        Assert.Contains(host.PlatformRequests, r => r.Operation == "discord_webhook" && r.Text == "hello");
+        Assert.Contains(host.PlatformRequests, r => r.Operation == "toggle_reward_group" && r.Target == "Alerts" && r.Mode == "unpause");
+        Assert.Contains(host.PlatformRequests, r => r.Operation == "increment_users_var" && r.Platform == "kick" && r.Choices.Count == 2);
+        Assert.Contains(host.PlatformRequests, r => r.Operation == "deck_visual_set" && r.Target == "btn-1" && r.Mode == "value" && r.Text == "42");
     }
 }
