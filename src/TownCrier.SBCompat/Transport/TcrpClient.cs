@@ -9,7 +9,7 @@ public sealed class TcrpClient : IHostBridge, IAsyncDisposable
 {
     public const string PluginUuid = "com.mrpoundsign.towncrier.sbcompat";
     public const string PluginName = "Streamer.bot C# Sidecar";
-    public const string PluginVersion = "0.2.1";
+    public const string PluginVersion = "0.3.0";
 
     private readonly string _addr;
     private readonly string _token;

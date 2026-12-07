@@ -4,6 +4,14 @@ All notable changes to **TownCrier-SBCompat** will be documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
+### Added
+- **Community Script Parity (`CphInterfaces.cs`, `CphProxy.cs`, `CphProxy.Platforms.cs`)**:
+  - Added toast notifications (`ShowToastNotification`), Discord webhook posting (`DiscordPostTextToWebhook`), Twitch basic user lookup (`TwitchGetUserInfoByLogin`, `TwitchGetUserInfoById`), channel tags (`TwitchAddChannelTag`, `TwitchRemoveChannelTag`), blocked terms (`TwitchAddBlockedTerm`), reward group toggles (`TwitchRewardGroupEnable`/`Disable`/`Pause`/`UnPause`), and per-user reward redemption counters (`TwitchGetRewardUserCounters`).
+  - Added batch user variable increment helpers (`IncrementOrCreateTwitchUsersVarById`, `IncrementOrCreateYouTubeUsersVarById`, `IncrementOrCreateKickUsersVarById`, `IncrementAllTwitchUsersVar`, `IncrementAllYouTubeUsersVar`, `IncrementAllKickUsersVar`), SQLite-backed Quotes CRUD (`AddQuoteForTwitch`, `GetQuote`, `GetQuoteCount`, `DeleteQuote`), and Stream Deck visual updates (`StreamDeckSetTitle`, `StreamDeckSetBackgroundColor`, `StreamDeckSetValue`).
+  - Added safe Trovo compile stubs (`SendTrovoMessage`, `GetTrovoUsersVar<T>`, `GetTrovoUserVarById<T>`, `IncrementOrCreateTrovoUsersVarById`) and security-logged no-op stub for `KeyboardPress`.
+
 ## [0.2.1] - 2026-12-05
 
 ### Added
